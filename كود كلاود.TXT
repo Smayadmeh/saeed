@@ -1,0 +1,89 @@
+# Complete Google Colab Analysis for Hadoop Results
+!pip install pandas matplotlib wordcloud seaborn
+
+import pandas as pd
+import matplotlib.pyplot as plt
+from wordcloud import WordCloud
+import seaborn as sns
+
+# 1. Load Hadoop Results
+from google.colab import files
+uploaded = files.upload()
+
+results = pd.read_csv('hadoop_results.csv', sep='\t', header=None, 
+                     names=['Word', 'Count'], encoding='utf-8')
+
+# 2. Basic Analysis
+print("="*50)
+print("Top 20 Most Frequent Words")
+print("="*50)
+print(results.sort_values('Count', ascending=False).head(20))
+
+print("\n" + "="*50)
+print("Basic Statistics")
+print("="*50)
+print(results['Count'].describe())
+
+# 3. Visualizations
+plt.figure(figsize=(15, 10))
+
+# Word Cloud
+plt.subplot(2, 2, 1)
+wordcloud = WordCloud(width=800, height=400, 
+                      background_color='white').generate_from_frequencies(
+                      dict(zip(results['Word'], results['Count'])))
+plt.imshow(wordcloud)
+plt.axis("off")
+plt.title("Word Cloud of Results")
+
+# Top 20 Words
+plt.subplot(2, 2, 2)
+top_words = results.sort_values('Count', ascending=False).head(20)
+sns.barplot(x='Count', y='Word', data=top_words, palette='viridis')
+plt.title("Top 20 Words by Frequency")
+
+# Distribution of Word Lengths
+plt.subplot(2, 2, 3)
+results['Length'] = results['Word'].apply(len)
+sns.histplot(data=results, x='Length', bins=20, kde=True)
+plt.title("Distribution of Word Lengths")
+
+# Frequency vs Length
+plt.subplot(2, 2, 4)
+sns.scatterplot(data=results, x='Length', y='Count', alpha=0.6)
+plt.title("Word Length vs Frequency")
+
+plt.tight_layout()
+plt.savefig('analysis_results.png', dpi=300)
+plt.show()
+
+# 4. Advanced Analysis
+# Zipf's Law Verification
+results['Rank'] = results['Count'].rank(ascending=False)
+results['LogRank'] = np.log(results['Rank'])
+results['LogCount'] = np.log(results['Count'])
+
+plt.figure(figsize=(10, 6))
+sns.regplot(x='LogRank', y='LogCount', data=results, 
+            scatter_kws={'alpha':0.5}, line_kws={'color':'red'})
+plt.title("Zipf's Law Verification (Log-Log Plot)")
+plt.xlabel("Log(Rank)")
+plt.ylabel("Log(Frequency)")
+plt.show()
+
+# 5. Save Analysis Report
+analysis_report = f"""
+Word Count Analysis Report
+=========================
+Total Unique Words: {len(results)}
+Most Frequent Word: "{results.loc[results['Count'].idxmax(), 'Word']}" 
+  (appears {results['Count'].max()} times)
+Average Word Length: {results['Length'].mean():.2f} characters
+Median Frequency: {results['Count'].median()} occurrences
+"""
+
+with open('analysis_report.txt', 'w') as f:
+    f.write(analysis_report)
+
+files.download('analysis_report.txt')
+files.download('analysis_results.png')
